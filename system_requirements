@@ -1,0 +1,39 @@
+Полные требования к системе обнаружения фишинговых атак составляют основу для разработки надежного ML-сервиса, интегрируемого в корпоративную инфраструктуру. Они охватывают анализ URL, email и API с использованием моделей вроде Random Forest (accuracy 97%+) и датасетов PhishTank/OpenPhish.
+​
+Потребители и назначение
+Потребители: SMB/корпорации, банки, SOC-команды, SaaS-провайдеры (Google Workspace, M365). Система — real-time сервис для блокировки фишинга (email/web/API), с алертами и интерпретируемостью (SHAP/LIME).
+​
+
+Функциональные требования (SRS)
+FR1: Сканирование URL/email/API на признаки (homoglyphs, DNS/WHOIS, embeddings, behavioral).
+FR2: Классификация (phishing/legit) с вероятностью и объяснениями (SHAP).
+FR3: Интеграция с внешними источниками (PhishTank, Safe Browsing API, sandbox).
+FR4: Генерация отчетов/алертов (JSON, webhook) и feedback-loop для retraining.
+FR5: Админ-панель: мониторинг, управление моделями, датасетами.
+​
+
+Нефункциональные требования (NFR)
+Performance: Latency <100 мс, throughput 1000 req/s.
+Accuracy: 97%+ accuracy, F1 0.95+, ROC-AUC 0.98 на holdout (k-fold validation).
+Scalability: Docker/K8s, horizontal scaling для 10k+ users.
+Security: GDPR/152-ФЗ compliance, encryption (TLS), audit logs, rate-limiting.
+Reliability: 99.9% uptime, fault isolation, auto-retrain на zero-day.
+Usability: REST API, UI dashboard, multi-lang (RU/EN).
+​
+
+Требование	Описание	Метрика/Стандарт
+FR1: Анализ	URL/email детекция	PhishTank 95% recall​
+NFR: Latency	Real-time	<100ms​
+NFR: Scalability	Масштаб	1000+ req/s​
+NFR: Accuracy	ML метрики	F1 0.95+, k-fold
+
+Локальное тестирование
+Протестировать систему локально на MacBook/PostgreSQL с Python/Flask/Django:
+Setup: pip install scikit-learn torch flask phishtank-downloader; скачать датасеты (PhishTank CSV ~88k, UCI Phishing ~11k).​
+Данные: Разделить 80/10/10 (train/val/test); синтезировать zero-day (URL rewriting).​
+Запуск: flask run для API; POST /scan {url: "test.com"}; проверить JSON-ответ (score, label).​
+Метрики: sklearn.metrics (accuracy, F1, confusion_matrix); визуализация ROC (matplotlib/plotly).
+Интеграция: n8n webhook для тестов; локальный sandbox (VirusTotal API mock).
+Валидация: K-fold (5 folds), cross-val_score; сравнить с baseline RF (97%).
+​
+Пример скрипта: from sklearn.ensemble import RandomForestClassifier; model.fit(X_train, y_train); print(classification_report(y_test, model.predict(X_test)).
