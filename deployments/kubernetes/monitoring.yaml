@@ -1,0 +1,128 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: phishing-api-monitor
+  namespace: monitoring
+  labels:
+    app: phishing-api
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: phishing-api
+  namespaceSelector:
+    matchNames:
+      - phishing-detection
+  endpoints:
+  - port: metrics
+    interval: 15s
+    path: /api/v1/metrics
+    honorLabels: true
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod_name
+    - sourceLabels: [__meta_kubernetes_namespace]
+      targetLabel: namespace
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-phishing-rules
+  namespace: monitoring
+data:
+  phishing-rules.yml: |
+    groups:
+    - name: phishing-detection
+      rules:
+      - alert: HighPhishingRate
+        expr: rate(phishing_predictions_total{result="phishing"}[5m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "High phishing detection rate"
+          description: "Phishing detection rate is {{ $value }} per second"
+          
+      - alert: APILatencyHigh
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "API latency is high"
+          description: "95th percentile latency is {{ $value }} seconds"
+          
+      - alert: ModelNotLoaded
+        expr: phishing_model_loaded == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: ml
+        annotations:
+          summary: "ML model is not loaded"
+          description: "Phishing detection model is not loaded in the API"
+          
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High error rate"
+          description: "Error rate is {{ $value }}%"
+          
+      - alert: PodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total{container="api"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Pod is crash looping"
+          description: "Container api in pod {{ $labels.pod }} is restarting frequently"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-phishing-dashboards
+  namespace: monitoring
+data:
+  phishing-overview.json: |
+    {
+      "dashboard": {
+        "title": "Phishing Detection Overview",
+        "panels": [
+          {
+            "title": "Requests per Second",
+            "targets": [{
+              "expr": "rate(http_requests_total[5m])",
+              "legendFormat": "{{method}} {{endpoint}}"
+            }]
+          },
+          {
+            "title": "Phishing Detection Rate",
+            "targets": [{
+              "expr": "rate(phishing_predictions_total[5m])",
+              "legendFormat": "{{result}}"
+            }]
+          }
+        ]
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phishing-metrics-service
+  namespace: phishing-detection
+spec:
+  selector:
+    app: phishing-api
+  ports:
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP

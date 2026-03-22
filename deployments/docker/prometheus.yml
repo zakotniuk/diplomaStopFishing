@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Правила оповещений
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Правила для алертов
+rule_files:
+  # - "alert_rules.yml"
+
+# Конфигурация сбора метрик
+scrape_configs:
+  # Мониторинг самого Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Мониторинг приложения Phishing Detection
+  - job_name: 'phishing-api'
+    static_configs:
+      - targets: ['app:5000']
+    metrics_path: '/api/v1/metrics'
+    scrape_interval: 10s
+    scrape_timeout: 5s
+    
+  # Мониторинг PostgreSQL
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:9187']
+    
+  # Мониторинг Node Exporter (системные метрики)
+  - job_name: 'node'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+# Удаленное чтение/запись (опционально)
+remote_write:
+  - url: <remote-write-endpoint>
+
+remote_read:
+  - url: <remote-read-endpoint>
